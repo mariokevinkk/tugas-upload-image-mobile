@@ -1,0 +1,106 @@
+﻿@page "/courses/create"
+@inject ICourseService CourseService
+@inject NavigationManager NavManager
+
+<PageTitle>Tambah Kursus</PageTitle>
+
+<h3>Tambah Kursus Baru</h3>
+
+<EditForm Model="@course" OnValidSubmit="HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="form-group">
+        <label for="Title">Judul Kursus</label>
+        <InputText id="Title" class="form-control" @bind-Value="course.Title" />
+    </div>
+
+    <div class="form-group">
+        <label for="Description">Deskripsi Kursus</label>
+        <InputTextArea id="Description" class="form-control" @bind-Value="course.Description" />
+    </div>
+
+    <div class="form-group">
+        <label for="DurationHours">Durasi (Jam)</label>
+        <InputNumber id="DurationHours" class="form-control" @bind-Value="course.DurationHours" />
+    </div>
+
+    <div class="form-group">
+        <label for="Price">Harga</label>
+        <InputNumber id="Price" class="form-control" @bind-Value="course.Price" />
+    </div>
+
+    <div class="form-group">
+        <label for="TrainerId">Pilih Trainer</label>
+        <InputSelect id="TrainerId" class="form-control" @bind-Value="course.TrainerId">
+            <option value="">Pilih Trainer</option>
+            @foreach (var trainer in trainers)
+            {
+                <option value="@trainer.Id">@trainer.Name</option>
+            }
+        </InputSelect>
+    </div>
+
+    <!-- ✅ Upload Gambar -->
+    <div class="form-group">
+        <label for="CoverImage">Upload Gambar Cover</label>
+        <InputFile OnChange="HandleFileSelected" />
+        @if (selectedFileName != null)
+        {
+            <p><small>File dipilih: @selectedFileName</small></p>
+        }
+    </div>
+
+    <button type="submit" class="btn btn-primary">Tambah Kursus</button>
+</EditForm>
+
+<button class="btn btn-secondary mt-2" @onclick="BackToList">Kembali ke Daftar Kursus</button>
+
+@code {
+    private CourseCreateUpdateDto course = new CourseCreateUpdateDto();
+    private List<TrainerSimpleDto> trainers = new();
+    private IBrowserFile? selectedFile;
+    private string? selectedFileName;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            trainers = await CourseService.GetTrainersAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching trainers: {ex.Message}");
+        }
+    }
+
+    private void HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        selectedFile = e.File;
+        selectedFileName = e.File.Name;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            // 1️⃣ Buat course dulu
+            var createdCourse = await CourseService.CreateCourseAsync(course);
+
+            // 2️⃣ Kalau ada file, upload ke endpoint upload-cover
+            if (selectedFile != null && createdCourse != null)
+            {
+                await CourseService.UploadCourseCoverAsync(createdCourse.Id, selectedFile);
+            }
+
+            // 3️⃣ Kembali ke halaman daftar kursus
+            NavManager.NavigateTo("/courses");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error creating course: {ex.Message}");
+        }
+    }
+
+    private void BackToList() => NavManager.NavigateTo("/courses");
+}
